@@ -186,11 +186,23 @@ def _ptax(hoje: dt.date) -> bytes:
     return json.dumps(r).encode()
 
 
-def mercado():
-    hoje = dt.date.today()
+def _ja_baixou_hoje(prefixo: str, hoje: dt.date) -> bool:
+    try:
+        itens = dbx("GET", f"/api/2.0/fs/directories{LANDING_MERCADO}").get("contents", [])
+    except SystemExit:  # pasta ainda não existe
+        return False
+    return any(i["name"].startswith(f"{prefixo}_{hoje:%Y%m%d}") for i in itens)
+
+
+def mercado(forcar: bool = False):
+    """Baixa ComexStat e PTAX uma vez por dia (UTC): execuções seguintes no mesmo dia pulam a fonte que já veio."""
+    hoje = dt.datetime.now(dt.timezone.utc).date()
     carimbo = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")
     falhas = 0
     for nome, fn in (("comexstat", _comexstat), ("ptax", _ptax)):
+        if not forcar and _ja_baixou_hoje(nome, hoje):
+            print(f"[{nome}] já baixado hoje; pulando")
+            continue
         try:
             corpo = fn(hoje)
         except Exception as e:  # noqa: BLE001
@@ -264,4 +276,5 @@ def saida():
 
 
 if __name__ == "__main__":
-    {"entrada": entrada, "mercado": mercado, "pipeline": pipeline, "saida": saida}[sys.argv[1]]()
+    {"entrada": entrada, "mercado": lambda: mercado(forcar="--forcar" in sys.argv), "pipeline": pipeline,
+     "saida": saida}[sys.argv[1]]()

@@ -3,7 +3,7 @@
 Resposta bruta de cada chamada é guardada em /Volumes/.../landing/open_meteo/ e também
 "achatada" em tabelas Delta append-only. Tempo em UTC (timezone=GMT).
 """
-import sys, json, datetime as dt, urllib.request, urllib.parse, os
+import sys, json, time, datetime as dt, urllib.request, urllib.parse, os
 sys.path.insert(0, "/Volumes/campo_vivo/bronze/code")
 from common import spark, F, LANDING, INICIO_HISTORICO, com_metadados, salvar
 
@@ -19,21 +19,37 @@ carimbo = dt.datetime.utcnow().strftime("%Y%m%dT%H%M%S")
 os.makedirs(f"{LANDING}/open_meteo", exist_ok=True)
 
 
-def baixar(url: str, params: dict, arquivo: str) -> dict:
+def baixar(url: str, params: dict, arquivo: str, tentativas: int = 4) -> dict:
+    """Baixa com novas tentativas e espera crescente (o Open-Meteo às vezes demora a responder)."""
     full = url + "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(urllib.request.Request(full, headers={"User-Agent": "campo-vivo"}), timeout=120) as r:
-        corpo = r.read().decode()
+    for n in range(1, tentativas + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(full, headers={"User-Agent": "campo-vivo"}), timeout=180) as r:
+                corpo = r.read().decode()
+            break
+        except Exception as e:  # noqa: BLE001
+            if n == tentativas:
+                raise
+            print(f"tentativa {n} falhou ({type(e).__name__}); nova tentativa em {30 * n}s")
+            time.sleep(30 * n)
     with open(f"{LANDING}/open_meteo/{arquivo}", "w") as f:
         f.write(corpo)
     return json.loads(corpo)
 
+
+# carga incremental: se a Bronze já tem histórico, baixa só a partir de 7 dias antes do último dia carregado
+inicio_archive = {}
+if spark.catalog.tableExists("campo_vivo.bronze.clima_openmeteo_horario"):
+    for r in (spark.table("campo_vivo.bronze.clima_openmeteo_horario").where("origem = 'archive'")
+              .groupBy("fazenda_id").agg(F.max("time").alias("fim")).collect()):
+        inicio_archive[r.fazenda_id] = str(dt.date.fromisoformat(r.fim[:10]) - dt.timedelta(days=7))
 
 linhas_h, linhas_d = [], []
 for fz in fazendas:
     base = {"latitude": fz["latitude"], "longitude": fz["longitude"], "timezone": "GMT"}
     # 1) histórico (reanálise): até 6 dias atrás
     arq = baixar("https://archive-api.open-meteo.com/v1/archive",
-                 {**base, "start_date": INICIO_HISTORICO, "end_date": str(hoje - dt.timedelta(days=6)),
+                 {**base, "start_date": inicio_archive.get(fz["id"], INICIO_HISTORICO), "end_date": str(hoje - dt.timedelta(days=6)),
                   "hourly": ",".join(HORARIAS)},
                  f"archive_f{fz['id']}_{carimbo}.json")
     # 2) previsão com 10 dias passados para cobrir a defasagem do arquivo
