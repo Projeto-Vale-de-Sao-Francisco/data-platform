@@ -36,6 +36,7 @@ DESCRICOES = {
     "status": "Situação do registro (ativo, em_andamento, concluida…)",
     "latitude": "Latitude (graus decimais)",
     "longitude": "Longitude (graus decimais)",
+    "area_ha": "Área do talhão (ha), calculada do polígono GeoJSON: área geodésica em esfera de raio 6.378.137 m, mesmo método do frontend",
     "poligono": "Contorno do talhão em GeoJSON (Polygon, longitude/latitude)",
     "estagio": "Estágio fenológico atual: poda_inducao, floracao, frutificacao, maturacao, colheita",
     "ph_referencia": "pH de referência do solo do talhão",

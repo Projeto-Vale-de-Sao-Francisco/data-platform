@@ -4,7 +4,7 @@ Gerado por `scripts/gerar_dicionario.py` a partir do `information_schema` do Dat
 
 ## Índice
 
-- **bronze** — [cad_culturas](#bronzecad_culturas), [cad_fazendas](#bronzecad_fazendas), [cad_logistica](#bronzecad_logistica), [cad_mercado](#bronzecad_mercado), [cad_produtores](#bronzecad_produtores), [cad_sensores](#bronzecad_sensores), [cad_talhoes](#bronzecad_talhoes), [clima_openmeteo_horario](#bronzeclima_openmeteo_horario), [clima_previsao_diaria](#bronzeclima_previsao_diaria), [leituras_iot](#bronzeleituras_iot), [leituras_iot_externo](#bronzeleituras_iot_externo), [mercado_precos_diarios](#bronzemercado_precos_diarios), [safras_historico](#bronzesafras_historico), [vigor_satelite](#bronzevigor_satelite)
+- **bronze** — [cad_culturas](#bronzecad_culturas), [cad_fazendas](#bronzecad_fazendas), [cad_logistica](#bronzecad_logistica), [cad_mercado](#bronzecad_mercado), [cad_produtores](#bronzecad_produtores), [cad_sensores](#bronzecad_sensores), [cad_talhoes](#bronzecad_talhoes), [cambio_ptax](#bronzecambio_ptax), [clima_openmeteo_horario](#bronzeclima_openmeteo_horario), [clima_previsao_diaria](#bronzeclima_previsao_diaria), [leituras_iot](#bronzeleituras_iot), [leituras_iot_externo](#bronzeleituras_iot_externo), [mercado_precos_diarios](#bronzemercado_precos_diarios), [safras_historico](#bronzesafras_historico), [vigor_satelite](#bronzevigor_satelite)
 - **silver** — [clima_horario](#silverclima_horario), [culturas](#silverculturas), [fazendas](#silverfazendas), [leituras](#silverleituras), [leituras_horarias](#silverleituras_horarias), [leituras_quarentena](#silverleituras_quarentena), [mercado_fretes](#silvermercado_fretes), [mercado_precos](#silvermercado_precos), [previsao_diaria](#silverprevisao_diaria), [qualidade_leituras](#silverqualidade_leituras), [safras](#silversafras), [sensores](#silversensores), [talhoes](#silvertalhoes), [vigor](#silvervigor)
 - **gold** — [clima_diario_talhao](#goldclima_diario_talhao), [features_safra](#goldfeatures_safra), [indicadores_talhao](#goldindicadores_talhao), [mercado_modelo_metadados](#goldmercado_modelo_metadados), [mercado_previsao](#goldmercado_previsao), [mercado_referencias](#goldmercado_referencias), [mercado_serie](#goldmercado_serie), [modelo_fatores](#goldmodelo_fatores), [modelo_metadados](#goldmodelo_metadados), [predicoes_talhao](#goldpredicoes_talhao), [predicoes_vigor_curva](#goldpredicoes_vigor_curva), [risco_climatico_fazenda](#goldrisco_climatico_fazenda), [risco_climatico_talhao](#goldrisco_climatico_talhao), [vigor_diario](#goldvigor_diario)
 - **analytics** (Postgres) — [tabelas publicadas](#postgres-analytics)
@@ -126,6 +126,7 @@ Cadastro bruto de talhoes (snapshot).
 
 | Coluna | Tipo | Descrição |
 | --- | --- | --- |
+| `area_ha` | double | Área do talhão (ha), calculada do polígono GeoJSON: área geodésica em esfera de raio 6.378.137 m, mesmo método do frontend |
 | `codigo` | string | Código do talhão (T-01, BV-03…) ou do sensor (SN-101…), conforme a tabela |
 | `cultura` | string | Cultura: Manga, Uva, Goiaba ou Melão |
 | `data_plantio_atual` | string | Data de plantio/poda da safra atual (cadastro) |
@@ -139,6 +140,18 @@ Cadastro bruto de talhoes (snapshot).
 | `_arquivo` | string | Arquivo de origem no Volume landing |
 | `_ingest_ts` | timestamp | Momento em que a linha entrou na Bronze (UTC) |
 | `_source` | string | Origem do dado: open_meteo, cadastro_frontend, simulador_iot, registro_produtor_simulado, sentinel2_simulado, extrator_externo |
+
+### bronze.cambio_ptax
+
+Dólar PTAX de venda, diário (Banco Central).
+
+| Coluna | Tipo | Descrição |
+| --- | --- | --- |
+| `data` | string | Data (dia local de Brasília nas tabelas diárias) |
+| `usd_brl` | double | Dólar PTAX de venda (R$) |
+| `_ingest_ts` | timestamp | Momento em que a linha entrou na Bronze (UTC) |
+| `_source` | string | Origem do dado: open_meteo, cadastro_frontend, simulador_iot, registro_produtor_simulado, sentinel2_simulado, extrator_externo |
+| `_arquivo` | string | Arquivo de origem no Volume landing |
 
 ### bronze.clima_openmeteo_horario
 
@@ -449,6 +462,7 @@ Contagem de problemas tratados na última carga.
 | `previsao_colheita_cadastro` | date | Previsão de colheita informada no cadastro |
 | `estagio` | string | Estágio fenológico atual: poda_inducao, floracao, frutificacao, maturacao, colheita |
 | `poligono` | string | Contorno do talhão em GeoJSON (Polygon, longitude/latitude) |
+| `area_ha` | double | Área do talhão (ha), calculada do polígono GeoJSON: área geodésica em esfera de raio 6.378.137 m, mesmo método do frontend |
 | `ph_referencia` | double | pH de referência do solo do talhão |
 
 ### silver.vigor

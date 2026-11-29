@@ -17,6 +17,7 @@ salvar(ultimo("culturas").select(F.col("nome").alias("cultura"), "variedades",
 salvar(ultimo("talhoes").select(F.col("codigo").alias("talhao_codigo"), F.col("fazenda_id").cast("int"), "nome",
        "cultura", "variedade", F.to_date("data_plantio_atual").alias("data_plantio_atual"),
        F.to_date("previsao_colheita_atual").alias("previsao_colheita_cadastro"), "estagio", "poligono",
+       F.col("area_ha").cast("double"),
        F.col("ph_referencia").cast("double")), "silver", "talhoes")
 salvar(ultimo("sensores").select(F.col("codigo").alias("sensor_codigo"), "talhao_codigo", F.col("fazenda_id").cast("int"),
        "tipo", "latitude", "longitude", F.col("offline_atual").cast("boolean"), F.col("bateria").cast("int"),
