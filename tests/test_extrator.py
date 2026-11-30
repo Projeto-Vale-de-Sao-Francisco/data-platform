@@ -75,3 +75,27 @@ def test_zero_e_um_valor_valido_e_nao_e_descartado():
     p = ex.medicao_backend_para_payload({"sensor_id": 1, "data_hora": "x", "precipitacao": 0.0, "temperatura": 0.0,
                                          "sensor": {"dispositivo": {"codigo": "SN-101"}}})
     assert p["precipitacao"] == 0.0 and p["temperatura"] == 0.0
+
+
+def test_backend_pagina_para_tras_ate_pagina_incompleta(monkeypatch):
+    import datetime as dt
+    from urllib.parse import parse_qs, urlparse
+    monkeypatch.setenv("BACKEND_URL", "https://api.exemplo")
+    monkeypatch.delenv("PIPELINE_API_KEY", raising=False)
+    monkeypatch.setattr(ex, "PAGINA_BACKEND", 3)
+    base = dt.datetime(2026, 11, 30, 12, tzinfo=dt.timezone.utc)
+    todas = [{"sensor_id": 1, "data_hora": (base - dt.timedelta(minutes=i)).isoformat().replace("+00:00", "Z"),
+              "temperatura": 30.0, "sensor": {"dispositivo": {"codigo": "SN-101"}}} for i in range(7)]
+    consultas = []
+
+    def falso_http(metodo, url, corpo=None, headers=None, **kw):
+        q = parse_qs(urlparse(url).query)
+        consultas.append(q)
+        fim = dt.datetime.fromisoformat(q["dataFim"][0]) if "dataFim" in q else None
+        sel = [m for m in todas if fim is None or dt.datetime.fromisoformat(m["data_hora"].replace("Z", "+00:00")) <= fim]
+        return sel[: int(q["limit"][0])]
+
+    monkeypatch.setattr(ex, "http", falso_http)
+    linhas = ex._backend(base)
+    assert len(linhas) == 7 and len(consultas) == 3
+    assert len({json.loads(l["payload"])["ts"] for l in linhas}) == 7

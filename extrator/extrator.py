@@ -109,14 +109,29 @@ def _fonte(nome, fn):
         return [], f"{nome}: {type(e).__name__}"
 
 
+JANELA_BACKEND_HORAS = 12   # cobre uma execução agendada pulada; a Silver remove os repetidos
+PAGINA_BACKEND = 1000       # limite máximo do GET /readings (ordenado do mais recente para o mais antigo)
+MAX_PAGINAS_BACKEND = 200
+
+
 def _backend(agora):
-    backend = env("BACKEND_URL")
-    inicio = (agora - dt.timedelta(days=2)).isoformat()
-    q = urllib.parse.urlencode({"dataInicio": inicio, "limit": 1000})
+    """Lê as leituras das últimas JANELA_BACKEND_HORAS, paginando para trás com dataFim."""
+    backend = env("BACKEND_URL").rstrip("/")
+    inicio = (agora - dt.timedelta(hours=JANELA_BACKEND_HORAS)).isoformat()
     # chave de serviço só de leitura, aceita pelo backend apenas em GET /readings (independente da DEVICE_API_KEY)
     h = {"x-pipeline-key": os.environ["PIPELINE_API_KEY"].strip()} if os.environ.get("PIPELINE_API_KEY") else {}
-    return [{"payload": json.dumps(medicao_backend_para_payload(m)), "gateway": "backend-render"}
-            for m in http("GET", f"{backend.rstrip('/')}/readings?{q}", headers=h, timeout=180)]
+    linhas, fim = [], None
+    for _ in range(MAX_PAGINAS_BACKEND):
+        q = {"dataInicio": inicio, "limit": PAGINA_BACKEND, **({"dataFim": fim} if fim else {})}
+        pagina = http("GET", f"{backend}/readings?{urllib.parse.urlencode(q)}", headers=h, timeout=180)
+        linhas += [{"payload": json.dumps(medicao_backend_para_payload(m)), "gateway": "backend-render"} for m in pagina]
+        if len(pagina) < PAGINA_BACKEND:
+            break
+        mais_antiga = min(dt.datetime.fromisoformat(m["data_hora"].replace("Z", "+00:00")) for m in pagina)
+        fim = (mais_antiga - dt.timedelta(milliseconds=1)).isoformat()
+    else:
+        print(f"::warning::[backend] parou em {MAX_PAGINAS_BACKEND} páginas; pode haver leituras não lidas")
+    return linhas
 
 
 def _thingspeak():
