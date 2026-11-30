@@ -60,3 +60,18 @@ def test_entrada_backend_usa_chave_de_servico(monkeypatch):
     import datetime as dt
     assert ex._backend(dt.datetime(2026, 11, 28, tzinfo=dt.timezone.utc)) == []
     assert chamadas == [{"x-pipeline-key": "chave-teste"}]
+
+
+def test_leitura_parcial_de_sonda_de_solo_nao_inventa_campos():
+    m = {"sensor_id": 2, "data_hora": "2026-11-29T21:00:00.000Z", "temperatura": None, "umidade": None,
+         "umidade_solo": 41.2, "luminosidade": None, "precipitacao": None,
+         "sensor": {"dispositivo": {"codigo": "SN-102"}}}
+    p = ex.medicao_backend_para_payload(m)
+    assert p == {"device": "SN-102", "ts": "2026-11-29T21:00:00.000Z", "umidade_solo": 41.2}
+    assert "temperatura" not in json.dumps(p) and "umidade\"" not in json.dumps(p)
+
+
+def test_zero_e_um_valor_valido_e_nao_e_descartado():
+    p = ex.medicao_backend_para_payload({"sensor_id": 1, "data_hora": "x", "precipitacao": 0.0, "temperatura": 0.0,
+                                         "sensor": {"dispositivo": {"codigo": "SN-101"}}})
+    assert p["precipitacao"] == 0.0 and p["temperatura"] == 0.0
