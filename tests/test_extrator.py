@@ -99,3 +99,16 @@ def test_backend_pagina_para_tras_ate_pagina_incompleta(monkeypatch):
     linhas = ex._backend(base)
     assert len(linhas) == 7 and len(consultas) == 3
     assert len({json.loads(l["payload"])["ts"] for l in linhas}) == 7
+
+
+def test_janela_do_backend_pode_ser_ampliada(monkeypatch):
+    import datetime as dt
+    from urllib.parse import parse_qs, urlparse
+    monkeypatch.setenv("BACKEND_URL", "https://api.exemplo")
+    monkeypatch.setenv("JANELA_BACKEND_HORAS", "768")
+    urls = []
+    monkeypatch.setattr(ex, "http", lambda m, url, corpo=None, headers=None, **kw: urls.append(url) or [])
+    agora = dt.datetime(2026, 12, 1, 22, tzinfo=dt.timezone.utc)
+    ex._backend(agora)
+    inicio = dt.datetime.fromisoformat(parse_qs(urlparse(urls[0]).query)["dataInicio"][0])
+    assert agora - inicio == dt.timedelta(hours=768)

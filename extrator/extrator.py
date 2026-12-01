@@ -109,7 +109,7 @@ def _fonte(nome, fn):
         return [], f"{nome}: {type(e).__name__}"
 
 
-JANELA_BACKEND_HORAS = 12   # cobre uma execução agendada pulada; a Silver remove os repetidos
+JANELA_BACKEND_HORAS = 12   # padrão: cobre uma execução agendada pulada; a Silver remove os repetidos
 PAGINA_BACKEND = 1000       # limite máximo do GET /readings (ordenado do mais recente para o mais antigo)
 MAX_PAGINAS_BACKEND = 200
 
@@ -117,7 +117,8 @@ MAX_PAGINAS_BACKEND = 200
 def _backend(agora):
     """Lê as leituras das últimas JANELA_BACKEND_HORAS, paginando para trás com dataFim."""
     backend = env("BACKEND_URL").rstrip("/")
-    inicio = (agora - dt.timedelta(hours=JANELA_BACKEND_HORAS)).isoformat()
+    horas = int(os.environ.get("JANELA_BACKEND_HORAS") or JANELA_BACKEND_HORAS)  # carga histórica: execução manual
+    inicio = (agora - dt.timedelta(hours=horas)).isoformat()
     # chave de serviço só de leitura, aceita pelo backend apenas em GET /readings (independente da DEVICE_API_KEY)
     h = {"x-pipeline-key": os.environ["PIPELINE_API_KEY"].strip()} if os.environ.get("PIPELINE_API_KEY") else {}
     linhas, fim = [], None
